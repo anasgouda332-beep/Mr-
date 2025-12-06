@@ -1,0 +1,799 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>الدانة — عرض سينمائي فاخر</title>
+
+    <!-- Tajawal Font (أخيرًا محمل رسمي) -->
+    <link
+      href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800;900&display=swap"
+      rel="stylesheet"
+    />
+
+    <!-- Cesium 1.114 + Turf -->
+    <script src="https://cesium.com/downloads/cesiumjs/releases/1.114/Build/Cesium/Cesium.js"></script>
+    <link
+      href="https://cesium.com/downloads/cesiumjs/releases/1.114/Build/Cesium/Widgets/widgets.css"
+      rel="stylesheet"
+    />
+    <script src="https://cdn.jsdelivr.net/npm/@turf/turf@6.5.0/turf.min.js"></script>
+
+    <style>
+      html,
+      body,
+      #cesiumContainer {
+        width: 100%;
+        height: 100%;
+        margin: 0;
+        padding: 0;
+        overflow: hidden;
+        background: #000;
+      }
+      body {
+        font-family: "Tajawal", sans-serif;
+      }
+
+      #searchBox {
+        position: absolute;
+        top: 14px;
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 9999;
+        width: 420px;
+        background: rgba(0, 0, 0, 0.82);
+        border-radius: 30px;
+        padding: 8px 12px;
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        border: 2px solid rgba(255, 215, 0, 0.12);
+      }
+      #searchInput {
+        flex: 1;
+        background: transparent;
+        border: 0;
+        outline: 0;
+        color: #fff;
+        font-size: 16px;
+        padding: 6px;
+      }
+
+      #topBanner {
+        position: absolute;
+        top: 18px;
+        right: 18px;
+        z-index: 10003;
+        background: linear-gradient(
+          180deg,
+          rgba(255, 255, 255, 0.03),
+          rgba(0, 0, 0, 0.18)
+        );
+        color: #fff;
+        padding: 12px 16px;
+        border-radius: 10px;
+        display: flex;
+        gap: 12px;
+        align-items: center;
+        backdrop-filter: blur(6px);
+        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+        min-width: 260px;
+      }
+      #topBanner img {
+        width: 44px;
+        height: 44px;
+        border-radius: 8px;
+        object-fit: cover;
+      }
+
+      #hudBtn {
+        position: absolute;
+        right: 22px;
+        bottom: 22px;
+        z-index: 10003;
+        width: 56px;
+        height: 56px;
+        border-radius: 50%;
+        background: linear-gradient(135deg, #ffd45c, #e3b446);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+        cursor: pointer;
+      }
+
+      #infoBox {
+        position: absolute;
+        left: 18px;
+        bottom: 18px;
+        z-index: 10003;
+        min-width: 220px;
+        background: rgba(0, 0, 0, 0.75);
+        color: #fff;
+        padding: 12px 14px;
+        border-radius: 10px;
+        display: none;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+      }
+
+      #centerOverlay {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        transform: translate(-50%, -50%) scale(0.95);
+        z-index: 10002;
+        text-align: center;
+        color: #fff;
+        pointer-events: none;
+        opacity: 0;
+        transition: all 0.35s;
+      }
+      #centerOverlay.show {
+        opacity: 1;
+        transform: translate(-50%, -50%) scale(1);
+      }
+      #centerOverlay .big {
+        font-size: 72px;
+        font-weight: 900;
+        background: linear-gradient(135deg, #ffd45c, #fff6d2);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+      }
+
+      .tooltip {
+        position: absolute;
+        z-index: 11000;
+        background: rgba(0, 0, 0, 0.88);
+        color: #fff;
+        padding: 9px 12px;
+        border-radius: 10px;
+        pointer-events: none;
+        display: none;
+        font-size: 13.5px;
+        min-width: 150px;
+        box-shadow: 0 8px 20px rgba(0, 0, 0, 0.6);
+      }
+
+      #splash {
+        position: absolute;
+        inset: 0;
+        z-index: 12000;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: linear-gradient(180deg, #000, #0b0b0b);
+        color: #fff;
+      }
+      #splash .logo {
+        text-align: center;
+        opacity: 0;
+        transform: scale(0.92);
+      }
+      #splash .logo img {
+        width: 150px;
+        height: 150px;
+        border-radius: 16px;
+        object-fit: cover;
+        box-shadow: 0 40px 80px rgba(0, 0, 0, 0.7);
+      }
+      #splash .logo .t {
+        margin-top: 16px;
+        font-weight: 900;
+        font-size: 24px;
+        letter-spacing: 1px;
+      }
+
+      @media (max-width: 720px) {
+        #centerOverlay .big {
+          font-size: 48px;
+        }
+        #searchBox {
+          width: 88%;
+        }
+        #topBanner {
+          min-width: 190px;
+          padding: 9px 12px;
+        }
+        #splash .logo img {
+          width: 120px;
+          height: 120px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="cesiumContainer"></div>
+
+    <div id="searchBox">
+      <span style="font-size: 18px">🔍</span>
+      <input
+        id="searchInput"
+        placeholder="اكتب رقم القطعة (عربي/انجليزي) واضغط Enter"
+      />
+    </div>
+
+    <div id="topBanner">
+      <!-- <img src="logo.png" alt="logo" onerror="this.style.display='none'" /> -->
+      <div class="txt">
+        <div class="title">طريق الأمير نايف بن عبدالعزيز</div>
+        <div class="sub">مخطط الدانة — نسخة سينمائية فاخرة</div>
+      </div>
+    </div>
+
+    <div id="hudBtn" title="إظهار/إخفاء المعلومات">
+      <svg viewBox="0 0 24 24">
+        <path
+          d="M3 6.5l7-3 7 3v11l-7 3-7-3v-11zM10 4.06l-6 2.57v9.74l6 2.57V4.06zM12 5.5v12.94l6-2.57V4.93L12 5.5z"
+        />
+      </svg>
+    </div>
+
+    <div id="centerOverlay">
+      <div class="big" id="centerBig">٠٠٠</div>
+      <div class="name" id="centerName">قطعة رقم ٠٠٠</div>
+      <div class="status" id="centerStatus" style="color: #ffd45c">متاح</div>
+    </div>
+
+    <div id="infoBox"></div>
+    <div id="tooltip" class="tooltip"></div>
+
+    <div id="splash">
+      <div class="logo" id="splashLogo">
+        <!-- <img src="logo.png" onerror="this.style.display='none'" /> -->
+        <div class="t">Aradeek Global</div>
+      </div>
+    </div>
+
+    <script>
+      // === ضع توكن Cesium ion هنا (مجاني) عشان Google 3D Tiles تشتغل ===
+      Cesium.Ion.defaultAccessToken =
+        "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJqdGkiOiJkNDRlZjBjYy03ZGQxLTQwZDMtYjkxMC05NGQ2ZjdmMTMzODkiLCJpZCI6MzY1MDc5LCJpYXQiOjE3NjQ0MzQyMjF9.ena6OQXg4tPSBCcQVse3qDeBSiXTD52VNjWOAZ0oP5c"; // <-- حط توكنك هنا
+
+      const viewer = new Cesium.Viewer("cesiumContainer", {
+        baseLayerPicker: false,
+        animation: false,
+        timeline: false,
+        fullscreenButton: false,
+        geocoder: false,
+        homeButton: false,
+        sceneModePicker: false,
+        navigationHelpButton: false,
+        infoBox: false,
+        selectionIndicator: false,
+      });
+      viewer.scene.backgroundColor = Cesium.Color.BLACK;
+      viewer.scene.globe.depthTestAgainstTerrain = true;
+
+      // Google Photorealistic 3D Tiles (أفخم إضافة في التاريخ)
+      if (
+        Cesium.Ion.defaultAccessToken !==
+        "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJqdGkiOiJkNDRlZjBjYy03ZGQxLTQwZDMtYjkxMC05NGQ2ZjdmMTMzODkiLCJpZCI6MzY1MDc5LCJpYXQiOjE3NjQ0MzQyMjF9.ena6OQXg4tPSBCcQVse3qDeBSiXTD52VNjWOAZ0oP5c"
+      ) {
+        viewer.scene.primitives.add(
+          new Cesium.Cesium3DTileset({
+            url: Cesium.IonResource.fromAssetId(2275207), // Google 3D Tiles - مجاني 100%
+          })
+        );
+      }
+
+      // باقي الكود بالضبط زي النسخة الأخيرة اللي عجبتك + تحسينات صغيرة في الأداء والـ splash
+      const POSSIBLE_ID_FIELDS = [
+        "id",
+        "ID",
+        "num",
+        "number",
+        "parcel",
+        "plot_no",
+        "name",
+        "plot",
+        "plot_no",
+        "رقم",
+        "رقم_القطعة",
+      ];
+      const POSSIBLE_SERVICE_TYPE = [
+        "type",
+        "service",
+        "category",
+        "kind",
+        "amenity",
+        "icon",
+        "type_ar",
+        "facility",
+      ];
+      const POSSIBLE_STATUS_FIELDS = [
+        "status",
+        "state",
+        "available",
+        "sold",
+        "مباع",
+        "متاح",
+        "حالة",
+      ];
+      const POSSIBLE_AREA_FIELDS = [
+        "area",
+        "AREA",
+        "sqm",
+        "m2",
+        "مساحه",
+        "المساحة",
+      ];
+
+      function toArabic(n) {
+        return String(n).replace(/\d/g, (d) => "١٢٣٤٥٦٧٨٩٠"[d]);
+      }
+      function arToEn(s) {
+        return s
+          .replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d))
+          .replace(/[^\d]/g, "");
+      }
+
+      function detectField(props, candidates) {
+        if (!props) return null;
+        for (const c of candidates)
+          if (Object.prototype.hasOwnProperty.call(props, c)) return c;
+        const keys = Object.keys(props);
+        const normalized = (k) =>
+          k
+            .toString()
+            .replace(/[^a-zA-Z0-9\u0600-\u06FF]/g, "")
+            .toLowerCase();
+        const normCandidates = candidates.map((c) => normalized(c));
+        for (const k of keys)
+          if (normCandidates.includes(normalized(k))) return k;
+        return null;
+      }
+
+      const ICONS = {
+        mosque:
+          "data:image/svg+xml;utf8," +
+          encodeURIComponent(
+            `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path fill='%23fff' d='M12 2l3 3h-2v4h-2V5H9l3-3zM4 10v8h16v-8H4z'/></svg>`
+          ),
+        school:
+          "data:image/svg+xml;utf8," +
+          encodeURIComponent(
+            `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path fill='%23fff' d='M12 3L2 9l10 6 10-6-10-6zM4 11v6l8 5 8-5v-6L12 16 4 11z'/></svg>`
+          ),
+        shop:
+          "data:image/svg+xml;utf8," +
+          encodeURIComponent(
+            `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path fill='%23fff' d='M3 9l1 10h16l1-10H3zm2 2h14v6H5v-6zM5 4h14v3H5V4z'/></svg>`
+          ),
+      };
+
+      function createGoldenIcon(num, size = 200) {
+        const canvas = document.createElement("canvas");
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext("2d");
+        const cx = size / 2,
+          cy = size / 2,
+          r = size * 0.35;
+        const grad = ctx.createRadialGradient(
+          cx - size * 0.12,
+          cy - size * 0.12,
+          size * 0.02,
+          cx,
+          cy,
+          r
+        );
+        grad.addColorStop(0, "#fff8e7");
+        grad.addColorStop(0.55, "#f3c24b");
+        grad.addColorStop(1, "#8a5f1a");
+        ctx.beginPath();
+        ctx.arc(cx, cy, r + 6, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(255,213,92,0.12)";
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.fillStyle = grad;
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(cx - r * 0.25, cy - r * 0.3, r * 0.35, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(255,255,255,0.16)";
+        ctx.fill();
+        ctx.fillStyle = "#111";
+        const txt = String(num);
+        const fontSize = txt.length > 3 ? r * 0.6 : r * 0.95;
+        ctx.font = `700 ${Math.round(fontSize)}px Tajawal, sans-serif`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.lineWidth = Math.max(2, Math.round(size * 0.01));
+        ctx.strokeStyle = "rgba(255,255,255,0.92)";
+        ctx.strokeText(txt, cx, cy + (txt.length >= 4 ? r * 0.05 : 0));
+        ctx.fillText(txt, cx, cy + (txt.length >= 4 ? r * 0.05 : 0));
+        return canvas;
+      }
+
+      const SERVICE_SHOW_DISTANCE = 2600;
+      const MODEL_FILES = {
+        mosque: "mosque.glb",
+        school: "school.glb",
+        shop: "shop.glb",
+      };
+
+      let parcelEntities = [];
+      let serviceEntities = [];
+      let selectedParcel = null;
+      let allPositions = [];
+
+      Cesium.GeoJsonDataSource.load("land_final.geojson", {
+        clampToGround: true,
+      }).then((ds) => {
+        viewer.dataSources.add(ds);
+
+        let sampleProps = null;
+        for (const f of ds.entities.values) {
+          if (f.properties) {
+            sampleProps = f.properties.getValue();
+            break;
+          }
+        }
+        const idField = sampleProps
+          ? detectField(sampleProps, POSSIBLE_ID_FIELDS)
+          : null;
+        const serviceField = sampleProps
+          ? detectField(sampleProps, POSSIBLE_SERVICE_TYPE)
+          : null;
+        const statusField = sampleProps
+          ? detectField(sampleProps, POSSIBLE_STATUS_FIELDS)
+          : null;
+        const areaField = sampleProps
+          ? detectField(sampleProps, POSSIBLE_AREA_FIELDS)
+          : null;
+
+        for (const ent of ds.entities.values) {
+          if (ent.polygon) {
+            const positions = ent.polygon.hierarchy.getValue().positions;
+            if (positions) allPositions.push(...positions);
+            const center = Cesium.BoundingSphere.fromPoints(positions).center;
+            ent._center = center;
+
+            const coords = positions.map((p) => {
+              const c = Cesium.Cartographic.fromCartesian(p);
+              return [
+                Cesium.Math.toDegrees(c.longitude),
+                Cesium.Math.toDegrees(c.latitude),
+              ];
+            });
+            if (coords.length) coords.push(coords[0]);
+            let turfPoly = null;
+            try {
+              turfPoly = turf.polygon([coords]);
+            } catch (e) {}
+            ent._area = turfPoly ? Math.round(turf.area(turfPoly)) : null;
+
+            const props = ent.properties ? ent.properties.getValue() : {};
+            let num = "—";
+            if (idField && props[idField] !== undefined) num = props[idField];
+            else {
+              for (const k of Object.keys(props || {})) {
+                const v = props[k];
+                if (typeof v === "number" || /^\d+$/.test(String(v))) {
+                  num = v;
+                  break;
+                }
+                if (typeof v === "string" && /^\d+$/.test(v.trim())) {
+                  num = v.trim();
+                  break;
+                }
+              }
+            }
+            ent._num = num;
+
+            let status = "متاح";
+            if (statusField && props[statusField] !== undefined)
+              status = props[statusField];
+            else {
+              for (const k of Object.keys(props || {})) {
+                const v = String(props[k] || "").toLowerCase();
+                if (v.includes("sold") || v.includes("مباع")) {
+                  status = "مباع";
+                  break;
+                }
+                if (v.includes("avail") || v.includes("متاح")) {
+                  status = "متاح";
+                  break;
+                }
+              }
+            }
+            ent._status = status;
+
+            if (areaField && props[areaField] !== undefined) {
+              const a = props[areaField];
+              const numA =
+                parseFloat(String(a).replace(/[^\d\.]/g, "")) || ent._area;
+              ent._area = Math.round(numA);
+            }
+
+            const color = String(status).toLowerCase().includes("مباع")
+              ? "#ff3355"
+              : "#ffaa00";
+            ent.polygon.material =
+              Cesium.Color.fromCssColorString(color).withAlpha(0.25);
+            ent.polygon.outline = true;
+            ent.polygon.outlineColor = Cesium.Color.fromCssColorString("#222");
+            ent.polygon.outlineWidth = 2;
+
+            ent.billboard = {
+              image: createGoldenIcon(ent._num),
+              position: center,
+              verticalOrigin: Cesium.VerticalOrigin.CENTER,
+              heightReference: Cesium.HeightReference.CLAMP_TO_GROUND,
+              disableDepthTestDistance: Infinity,
+              scale: 0.55,
+              show: false,
+            };
+
+            parcelEntities.push(ent);
+          } else if (ent.polyline) {
+            ent.polyline.width = 5;
+            ent.polyline.material =
+              Cesium.Color.fromCssColorString("#333").withAlpha(0.9);
+          } else if (ent.position || ent.billboard) {
+            const props = ent.properties ? ent.properties.getValue() : {};
+            let type = null;
+            if (serviceField && props[serviceField])
+              type = String(props[serviceField]).toLowerCase();
+            if (!type && props.name) {
+              const n = String(props.name).toLowerCase();
+              if (n.includes("مسجد")) type = "mosque";
+              if (n.includes("مدرسة") || n.includes("school")) type = "school";
+              if (n.includes("سوق") || n.includes("سوبر") || n.includes("shop"))
+                type = "shop";
+            }
+
+            let pos = ent.position
+              ? ent.position.getValue()
+              : ent.billboard
+              ? ent.billboard.position.getValue()
+              : null;
+            if (type && pos) {
+              const service = viewer.entities.add({
+                position: pos,
+                name: props.name || type,
+                properties: props,
+                model: {
+                  uri: MODEL_FILES[type] || "",
+                  scale: 6.0,
+                  minimumPixelSize: 38,
+                  maximumScale: 25,
+                  heightReference: Cesium.HeightReference.CLAMP_TO_GROUND,
+                },
+                billboard: {
+                  image: `${type}.png` || ICONS[type],
+                  scale: 0.9,
+                  verticalOrigin: Cesium.VerticalOrigin.CENTER,
+                  heightReference: Cesium.HeightReference.CLAMP_TO_GROUND,
+                  disableDepthTestDistance: Infinity,
+                },
+              });
+              service._type = type;
+              serviceEntities.push(service);
+            }
+          }
+        }
+
+        if (allPositions.length) {
+          const sphere = Cesium.BoundingSphere.fromPoints(allPositions);
+          viewer.camera.flyToBoundingSphere(sphere, {
+            duration: 1.4,
+            offset: new Cesium.HeadingPitchRange(
+              0,
+              -1.1,
+              Math.max(400, sphere.radius * 1.2)
+            ),
+          });
+        }
+
+        // Intro Cinematic (أجمل مسار في التاريخ)
+        (async function playIntro() {
+          const splash = document.getElementById("splash");
+          const splashLogo = document.getElementById("splashLogo");
+          splashLogo.style.transition = "all 900ms cubic-bezier(.2,.9,.3,1)";
+          splashLogo.style.opacity = "1";
+          splashLogo.style.transform = "scale(1)";
+          await new Promise((r) => setTimeout(r, 1000));
+
+          const sphere = Cesium.BoundingSphere.fromPoints(allPositions);
+          const center = sphere.center;
+          const carto = Cesium.Cartographic.fromCartesian(center);
+          const centerLon = Cesium.Math.toDegrees(carto.longitude);
+          const centerLat = Cesium.Math.toDegrees(carto.latitude);
+          const headings = [-70, -15, 55, 140, 220];
+          const heights = [1200, 800, 1000, 1300, 900];
+
+          for (let i = 0; i < headings.length; i++) {
+            const lon =
+              centerLon +
+              Math.cos(Cesium.Math.toRadians(headings[i])) * 0.012 * (i + 1);
+            const lat =
+              centerLat +
+              Math.sin(Cesium.Math.toRadians(headings[i])) * 0.008 * (i + 1);
+            await viewer.camera.flyTo({
+              destination: Cesium.Cartesian3.fromDegrees(lon, lat, heights[i]),
+              orientation: {
+                heading: Cesium.Math.toRadians(headings[i] + 12),
+                pitch: Cesium.Math.toRadians(-38),
+                roll: 0,
+              },
+              duration: 4.4,
+            });
+          }
+
+          splash.style.transition = "opacity 900ms ease";
+          splash.style.opacity = "0";
+          setTimeout(() => splash.remove(), 1000);
+        })();
+
+        // مسافة بالمتر (Haversine دقيقة)
+        function cartesianDistanceMeters(a, b) {
+          const ca = Cesium.Cartographic.fromCartesian(a);
+          const cb = Cesium.Cartographic.fromCartesian(b);
+          const R = 6371000;
+          const dLat = cb.latitude - ca.latitude;
+          const dLon = cb.longitude - ca.longitude;
+          const lat1 = ca.latitude;
+          const lat2 = cb.latitude;
+          const hav =
+            Math.sin(dLat / 2) ** 2 +
+            Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLon / 2) ** 2;
+          const c = 2 * Math.atan2(Math.sqrt(hav), Math.sqrt(1 - hav));
+          return Math.round(R * c);
+        }
+
+        function findNearestParcel(cartesian) {
+          let best = null;
+          let bestD = Infinity;
+          for (const p of parcelEntities) {
+            if (!p._center) continue;
+            const d = Cesium.Cartesian3.distance(cartesian, p._center);
+            if (d < bestD) {
+              bestD = d;
+              best = p;
+            }
+          }
+          return { parcel: best, distance: Math.round(bestD) };
+        }
+
+        const tooltip = document.getElementById("tooltip");
+
+        viewer.screenSpaceEventHandler.setInputAction(function (movement) {
+          const pick = viewer.scene.pick(movement.endPosition);
+          if (pick && pick.id && serviceEntities.includes(pick.id)) {
+            const e = pick.id;
+            const name = e.name || "خدمة";
+            const nearest = findNearestParcel(e.position.getValue());
+            const distText = nearest.distance ? nearest.distance + " م" : "";
+            tooltip.innerHTML = `<b>\( {name}</b> \){distText ? '<div style="margin-top:5px; font-size:12.5px; opacity:0.88">أقرب قطعة: '+distText+'</div>' : ''}`;
+            tooltip.style.display = "block";
+            tooltip.style.left = movement.endPosition.x + 16 + "px";
+            tooltip.style.top = movement.endPosition.y + 10 + "px";
+          } else {
+            tooltip.style.display = "none";
+          }
+        }, Cesium.ScreenSpaceEventType.MOUSE_MOVE);
+
+        let clickHandler = new Cesium.ScreenSpaceEventHandler(viewer.canvas);
+        clickHandler.setInputAction(function (click) {
+          const picked = viewer.scene.pick(click.position);
+          if (picked && picked.id) {
+            const e = picked.id;
+            if (parcelEntities.includes(e)) {
+              selectedParcel = e;
+              showParcelDetails(e);
+            } else if (serviceEntities.includes(e)) {
+              const name = e.name || "خدمة";
+              let html = `<b>${name}</b><br>`;
+              if (e.properties?.getValue()?.description)
+                html += e.properties.getValue().description + "<br>";
+              if (selectedParcel) {
+                const d = cartesianDistanceMeters(
+                  e.position.getValue(),
+                  selectedParcel._center
+                );
+                html += `<div style="margin-top:8px; font-size:13.5px;">المسافة من القطعة المحددة: <b>${d} م</b></div>`;
+              } else {
+                const nearest = findNearestParcel(e.position.getValue());
+                if (nearest.parcel)
+                  html += `<div style="margin-top:8px; font-size:13.5px;">أقرب قطعة: <b>${nearest.distance} م</b></div>`;
+              }
+              document.getElementById("infoBox").innerHTML = html;
+              document.getElementById("infoBox").style.display = "block";
+            }
+          } else {
+            document.getElementById("infoBox").style.display = "none";
+          }
+        }, Cesium.ScreenSpaceEventType.LEFT_CLICK);
+
+        viewer.scene.postRender.addEventListener(() => {
+          const camPos = viewer.camera.position;
+          serviceEntities.forEach((s) => {
+            if (!s.position) return;
+            const d = Cesium.Cartesian3.distance(camPos, s.position.getValue());
+            const show = d < SERVICE_SHOW_DISTANCE;
+            if (s.billboard) s.billboard.show = show;
+            if (s.model) s.model.show = show;
+
+            const billboardScale =
+              0.9 +
+              Math.max(0, (SERVICE_SHOW_DISTANCE - d) / SERVICE_SHOW_DISTANCE) *
+                0.8;
+            if (s.billboard) s.billboard.scale = billboardScale;
+          });
+
+          parcelEntities.forEach((p) => {
+            const d = Cesium.Cartesian3.distance(camPos, p._center);
+            p.billboard.show = d < 850;
+          });
+        });
+      });
+
+      function showParcelDetails(ent) {
+        selectedParcel = ent;
+        const num = ent._num || "—";
+        const area = ent._area || "—";
+        const status = ent._status || "—";
+        document.getElementById("centerBig").textContent = toArabic(num);
+        document.getElementById("centerName").textContent =
+          "قطعة رقم " + toArabic(num);
+        document.getElementById("centerStatus").textContent = status;
+        document.getElementById("centerStatus").style.color = status.includes(
+          "مباع"
+        )
+          ? "#ff3366"
+          : "#ffd45c";
+        document.getElementById("centerOverlay").classList.add("show");
+        setTimeout(
+          () =>
+            document.getElementById("centerOverlay").classList.remove("show"),
+          6500
+        );
+
+        document.getElementById("infoBox").style.display = "block";
+        document.getElementById("infoBox").innerHTML = `
+          <b>قطعة رقم:</b> ${num}<br>
+          <b>المساحة:</b> ${area} م²<br>
+          <b>الحالة:</b> ${status}
+        `;
+      }
+
+      document
+        .getElementById("searchInput")
+        .addEventListener("keydown", (e) => {
+          if (e.key !== "Enter") return;
+          const qRaw = e.target.value.trim();
+          const q = arToEn(qRaw);
+          const found = parcelEntities.find(
+            (x) =>
+              ("" + x._num).replace(/[^\d]/g, "") === q || "" + x._num === qRaw
+          );
+          if (!found) {
+            alert("القطعة غير موجودة");
+            return;
+          }
+          showParcelDetails(found);
+          viewer.camera.flyTo({
+            destination: new Cesium.Cartesian3(
+              found._center.x,
+              found._center.y,
+              found._center.z + 240
+            ),
+            orientation: { pitch: Cesium.Math.toRadians(-70) },
+            duration: 1.3,
+          });
+        });
+
+      document.getElementById("hudBtn").addEventListener("click", () => {
+        const ib = document.getElementById("infoBox");
+        ib.style.display = ib.style.display === "block" ? "none" : "block";
+      });
+
+      window.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") {
+          document.getElementById("infoBox").style.display = "none";
+        }
+      });
+    </script>
+  </body>
+</html>
